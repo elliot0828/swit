@@ -4,7 +4,7 @@
     "slug": "swit",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/test.png",
+    "icon": "./assets/appstore.png",
     "scheme": "swit",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
+          "image": "./assets/main.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#fdfdfb",
