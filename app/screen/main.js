@@ -573,7 +573,7 @@ export default function Main({ navigation }) {
               {dateInfo.dateString}
             </Text>
             <Text style={[styles.subText, { color: T.ink, marginTop: 4 }]}>
-              {userGoal.destination}을 향하여 오늘도 파이팅!
+              {userGoal.destination}을(를) 향하여 오늘도 파이팅!
             </Text>
           </View>
           <TouchableOpacity
@@ -825,7 +825,9 @@ export default function Main({ navigation }) {
                 <View style={[styles.verticalLine, { borderColor: T.line }]} />
                 {dDayList.length === 0 ? (
                   <View style={styles.emptyJourney}>
-                    <Text style={[styles.emptyText, { color: T.ink }]}>
+                    <Text
+                      style={[styles.emptyText, { color: T.ink, opacity: 0.6 }]}
+                    >
                       아직 등록된 디데이가 없어요.
                     </Text>
                   </View>
@@ -1024,6 +1026,14 @@ export default function Main({ navigation }) {
             tint={isDark ? "dark" : "light"}
           >
             <View style={styles.modalOverlayOuter}>
+              <TouchableOpacity
+                style={StyleSheet.absoluteFill}
+                activeOpacity={1}
+                onPress={() => {
+                  setDDayModalVisible(false);
+                  setShowDatePicker(false); // 날짜 선택창이 열려있을 수도 있으므로 함께 초기화
+                }}
+              />
               <View
                 style={[
                   styles.modalContent,

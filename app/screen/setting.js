@@ -4,7 +4,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/gaegu";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useEffect, useState } from "react"; // useEffect 추가
+import { useEffect, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -18,9 +18,15 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
-// Firebase 설정
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { doc, onSnapshot } from "firebase/firestore"; // Firestore 리스너 추가
+// 🔥 Firebase 관련: EmailAuthProvider, reauthenticateWithCredential 추가
+import {
+  deleteUser,
+  EmailAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  signOut,
+} from "firebase/auth";
+import { deleteDoc, doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 
 const { width } = Dimensions.get("window");
@@ -28,8 +34,6 @@ const { width } = Dimensions.get("window");
 export default function Setting({ navigation }) {
   const [user, setUser] = useState(null);
   const isDark = useColorScheme() === "dark";
-  //const isDark = true;
-  // 🔥 Firebase에서 불러올 목표 상태
   const [userGoal, setUserGoal] = useState({
     destination: "로딩 중...",
     hours: 0,
@@ -38,13 +42,10 @@ export default function Setting({ navigation }) {
 
   const [fontsLoaded] = useFonts({ Gaegu_400Regular, Gaegu_700Bold });
 
-  // 1. Firebase 데이터 실시간 구독 (onSnapshot)
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
-
-        // 유저 문서의 'goal' 필드 감시
         const userRef = doc(db, "users", currentUser.uid);
         const unsubscribeGoal = onSnapshot(userRef, (snap) => {
           if (snap.exists() && snap.data().goal) {
@@ -56,15 +57,86 @@ export default function Setting({ navigation }) {
             });
           }
         });
-
-        return () => unsubscribeGoal(); // 언마운트 시 리스너 해제
+        return () => unsubscribeGoal();
       }
     });
-
     return () => unsubscribeAuth();
   }, []);
 
-  if (!fontsLoaded) return null;
+  // --- [계정 삭제 로직] ---
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      "⚠ 계정 삭제",
+      "정말 탈퇴할 거야? 모든 데이터가 즉시 삭제되며 복구할 수 없어!",
+      [
+        { text: "취소", style: "cancel" },
+        {
+          text: "탈퇴하기",
+          style: "destructive",
+          onPress: () => {
+            // 바로 비밀번호 확인 절차로 진입
+            confirmPasswordAndDelete();
+          },
+        },
+      ],
+    );
+  };
+
+  const confirmPasswordAndDelete = () => {
+    // 💡 안드로이드/iOS 범용성을 위해 Alert.prompt를 사용합니다.
+    // 만약 안드로이드에서 prompt가 지원되지 않는다면 커스텀 Modal UI가 필요합니다.
+    Alert.prompt(
+      "본인 확인",
+      "보안을 위해 비밀번호를 한 번 더 입력해줘!",
+      [
+        { text: "취소", style: "cancel" },
+        {
+          text: "확인",
+          onPress: async (password) => {
+            if (!password) {
+              Alert.alert("알림", "비밀번호를 입력해야 진행할 수 있어!");
+              return;
+            }
+            executeFinalDelete(password);
+          },
+        },
+      ],
+      "secure-text",
+    );
+  };
+
+  const executeFinalDelete = async (password) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+
+    try {
+      // 1. 재인증 (입력받은 비밀번호로 '방금 로그인한 상태' 만들기)
+      const credential = EmailAuthProvider.credential(
+        currentUser.email,
+        password,
+      );
+      await reauthenticateWithCredential(currentUser, credential);
+
+      // 2. Firestore 데이터 삭제
+      await deleteDoc(doc(db, "users", currentUser.uid));
+
+      // 3. Auth 계정 삭제
+      await deleteUser(currentUser);
+
+      Alert.alert("탈퇴 성공", "너의 앞길을 항상 응원할게!");
+    } catch (error) {
+      console.log("계정 삭제 에러:", error.code);
+
+      if (error.code === "auth/wrong-password") {
+        Alert.alert("에러", "비밀번호가 틀렸어. 다시 확인해줘!");
+      } else {
+        Alert.alert(
+          "에러",
+          "탈퇴 처리 중 문제가 생겼어. 잠시 후 다시 시도해줘.",
+        );
+      }
+    }
+  };
 
   // 로그아웃 로직
   const handleLogout = () => {
@@ -79,7 +151,6 @@ export default function Setting({ navigation }) {
             Alert.alert("에러", "로그아웃 실패: " + error.message);
           }
         },
-        style: "destructive",
       },
     ]);
   };
@@ -90,7 +161,10 @@ export default function Setting({ navigation }) {
     primary: "#ffed4a",
     line: isDark ? "#34495e" : "#d1e5f0",
     red: "#ff5c5c",
+    gray: "#888",
   };
+
+  if (!fontsLoaded) return null;
 
   return (
     <SafeAreaProvider>
@@ -105,9 +179,7 @@ export default function Setting({ navigation }) {
         </View>
 
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.headerTitle, { color: T.ink }]}>설정</Text>
-          </View>
+          <Text style={[styles.headerTitle, { color: T.ink }]}>설정</Text>
           <TouchableOpacity
             style={[
               styles.profileIconBox,
@@ -140,7 +212,6 @@ export default function Setting({ navigation }) {
                 <Text style={[styles.goalLabel, { color: T.ink }]}>
                   나의 일일 학습 목표
                 </Text>
-                {/* 🔥 Firebase 시간 반영 */}
                 <Text
                   style={[styles.goalValue, { color: T.ink, marginBottom: 10 }]}
                 >
@@ -150,11 +221,9 @@ export default function Setting({ navigation }) {
                     : userGoal.minutes}
                   분
                 </Text>
-
                 <Text style={[styles.goalLabel, { color: T.ink }]}>
                   나의 목표
                 </Text>
-                {/* 🔥 Firebase 목적지 반영 */}
                 <Text style={[styles.goalValue, { color: T.ink }]}>
                   {userGoal.destination}
                 </Text>
@@ -164,9 +233,7 @@ export default function Setting({ navigation }) {
                   styles.editBtn,
                   { backgroundColor: T.primary, borderColor: T.ink },
                 ]}
-                onPress={() => {
-                  navigation.navigate("GoalSetting");
-                }}
+                onPress={() => navigation.navigate("GoalSetting")}
               >
                 <MaterialIcons name="edit" size={24} color="#000" />
               </TouchableOpacity>
@@ -183,19 +250,10 @@ export default function Setting({ navigation }) {
             <MenuButton
               icon="logout"
               title="로그아웃"
-              ink={T.red}
-              isDark={isDark}
-              hideArrow
-              onPress={handleLogout}
-            />
-            {/* <MenuButton
-              icon="contact-mail"
-              title="개발자에게 연락하기"
               ink={T.ink}
               isDark={isDark}
-              isExternal
-              onPress={() => Linking.openURL("mailto: rlaquddbs2413@gmail.com")}
-            /> */}
+              onPress={handleLogout}
+            />
             <MenuButton
               icon="policy"
               title="개인정보 처리방침"
@@ -205,6 +263,14 @@ export default function Setting({ navigation }) {
               onPress={() =>
                 Linking.openURL("https://privacyofswit.netlify.app")
               }
+            />
+            <MenuButton
+              icon="person-remove"
+              title="계정 삭제(탈퇴)"
+              ink={T.red}
+              isDark={isDark}
+              hideArrow
+              onPress={handleDeleteAccount}
             />
           </View>
 
@@ -231,8 +297,6 @@ const MenuButton = ({
   title,
   ink,
   isDark,
-  hasToggle,
-  primary,
   hideArrow,
   isExternal,
   onPress,
@@ -254,16 +318,7 @@ const MenuButton = ({
       <MaterialIcons name={icon} size={28} color={ink} />
       <Text style={[styles.menuText, { color: ink }]}>{title}</Text>
     </View>
-    {hasToggle ? (
-      <View
-        style={[
-          styles.toggleBase,
-          { backgroundColor: primary, borderColor: ink },
-        ]}
-      >
-        <View style={[styles.toggleCircle, { backgroundColor: "#000" }]} />
-      </View>
-    ) : hideArrow ? null : (
+    {!hideArrow && (
       <MaterialIcons
         name={isExternal ? "open-in-new" : "chevron-right"}
         size={24}

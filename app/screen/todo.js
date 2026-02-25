@@ -531,7 +531,7 @@ export default function Todo({ navigation }) {
                       style={{
                         alignItems: "center",
                         marginTop: 40,
-                        opacity: 0.3,
+                        opacity: 0.6,
                       }}
                     >
                       <Text
@@ -633,6 +633,21 @@ export default function Todo({ navigation }) {
         </View>
 
         {/* 모달 및 알림창 생략 */}
+        <TodoModal
+          visible={modalVisible}
+          onClose={() => setModalVisible(false)}
+          onSave={handleSaveTodo}
+          editingTodo={editingTodo}
+          showAlert={showAlert}
+        />
+        <CustomAlert
+          visible={alertConfig.visible}
+          title={alertConfig.title}
+          message={alertConfig.message}
+          onConfirm={alertConfig.onConfirm}
+          onCancel={alertConfig.onCancel}
+          confirmText={alertConfig.onCancel ? "삭제" : "확인"}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );
