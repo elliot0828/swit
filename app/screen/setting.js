@@ -256,12 +256,22 @@ export default function Setting({ navigation }) {
             />
             <MenuButton
               icon="policy"
+              title="지원 URL"
+              ink={T.ink}
+              isDark={isDark}
+              isExternal
+              onPress={() =>
+                Linking.openURL("https://officialswit.netlify.app/")
+              }
+            />
+            <MenuButton
+              icon="policy"
               title="개인정보 처리방침"
               ink={T.ink}
               isDark={isDark}
               isExternal
               onPress={() =>
-                Linking.openURL("https://privacyofswit.netlify.app")
+                Linking.openURL("https://officialswit.netlify.app/privacy.html")
               }
             />
             <MenuButton
